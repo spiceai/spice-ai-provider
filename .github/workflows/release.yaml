@@ -34,7 +34,7 @@ jobs:
           node-version: 24
 
       - name: Install Dependencies
-        run: npm i
+        run: npm ci
 
       # Trusted publishing needs npm >= 11.5.1.
       - name: Upgrade npm
