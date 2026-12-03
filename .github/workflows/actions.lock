@@ -4,8 +4,8 @@
 version: 'v0.0.3'
 workflows:
     '.github/workflows/release.yaml':
-        - 'actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09'
-        - 'actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444'
+        - 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1'
+        - 'actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1'
         - 'changesets/action@ae32849d5ba541f9ae29e40e22a623bc13562f51'
     '.github/workflows/verify-lockfile.yml':
         - 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1'
@@ -15,14 +15,9 @@ dependencies:
         commit: 'sha1-3d3c42e5aac5ba805825da76410c181273ba90b1'
         owner_id: 44036562
         repo_id: 197814629
-    'actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09':
-        ref: 'v5.1.0'
-        commit: 'sha1-fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09'
-        owner_id: 44036562
-        repo_id: 197814629
-    'actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444':
-        ref: 'v5.0.0'
-        commit: 'sha1-a0853c24544627f65ddf259abe73b1d18a591444'
+    'actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1':
+        ref: 'v7.1.0'
+        commit: 'sha1-949feb2413d6458794dcd2491c4babbbce0c15c1'
         owner_id: 44036562
         repo_id: 189476904
     'changesets/action@ae32849d5ba541f9ae29e40e22a623bc13562f51':
