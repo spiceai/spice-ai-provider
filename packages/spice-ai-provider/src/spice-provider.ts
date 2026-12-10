@@ -94,11 +94,15 @@ export function createSpice(
     ...options.headers,
   };
 
+  // The runtime streams token usage only when the request asks for it with
+  // `stream_options.include_usage`, so ask on every streamed chat request;
+  // otherwise `streamText(...).usage` is always empty.
   const openaiCompatible = createOpenAICompatible({
     name: "spiceai",
     baseURL,
     headers,
     fetch: options.fetch,
+    includeUsage: true,
   });
 
   const createChatModel = (modelId: string): LanguageModelV4 =>
