@@ -38,6 +38,10 @@ jobs:
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ matrix.node }}
+          # This job runs pull request code, so it saves no cache. setup-node
+          # would otherwise cache npm's downloads, because package.json names
+          # npm in `packageManager`.
+          package-manager-cache: false
 
       - name: Install Dependencies
         run: npm ci
