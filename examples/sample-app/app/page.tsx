@@ -4,7 +4,6 @@ import { type ModelMessage } from "ai";
 import { useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGFM from "remark-gfm";
-import rehypeRaw from "rehype-raw";
 import remarkBreaks from "remark-breaks";
 import { continueConversation } from "./actions";
 import { readStreamableValue } from "@ai-sdk/rsc";
@@ -19,13 +18,13 @@ export default function Chat() {
       {messages.map((m, i) => (
         <div key={i} className="whitespace-pre-wrap">
           {m.role === "user" ? "User: " : "AI: "}
-          <ReactMarkdown
-            remarkPlugins={[remarkGFM, remarkBreaks]}
-            rehypePlugins={[rehypeRaw]}
-            className="prose prose-sm prose-p:whitespace-normal prose-ol:whitespace-normal prose-h1:m-0 prose-h2:m-0 prose-h3:m-0 prose-h4:m-0 prose-headings:m-0 prose-p:m-0 prose-ol:m-0 text-wrap"
-          >
-            {m.content as string}
-          </ReactMarkdown>
+          <div className="prose prose-sm prose-p:whitespace-normal prose-ol:whitespace-normal prose-h1:m-0 prose-h2:m-0 prose-h3:m-0 prose-h4:m-0 prose-headings:m-0 prose-p:m-0 prose-ol:m-0 text-wrap">
+            {/* Markdown only: HTML in a message is shown as text, not parsed
+                into the page. */}
+            <ReactMarkdown remarkPlugins={[remarkGFM, remarkBreaks]}>
+              {m.content as string}
+            </ReactMarkdown>
+          </div>
         </div>
       ))}
 

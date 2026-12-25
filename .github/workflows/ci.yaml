@@ -1,0 +1,77 @@
+# Builds, typechecks, tests and lints every pull request and every push to
+# trunk. The release workflow runs the same build and lint before it versions
+# the package, so a change that breaks either is caught here first.
+
+name: CI
+
+on:
+  pull_request:
+  merge_group:
+  push:
+    branches:
+      - trunk
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    name: Build and test (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # The AI SDK packages this provider depends on require Node 22 or later.
+        node: [22, 24, 26]
+    steps:
+      - name: Checkout Repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js ${{ matrix.node }}
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+          # This job runs pull request code, so it saves no cache. setup-node
+          # would otherwise cache npm's downloads, because package.json names
+          # npm in `packageManager`.
+          package-manager-cache: false
+
+      - name: Install Dependencies
+        run: npm ci
+
+      # Builds the provider, then the sample app against it.
+      - name: Build
+        run: npm run build
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Test
+        run: npm test
+
+      - name: Lint
+        run: npm run lint
+
+      # The version in the User-Agent header is written into the build from
+      # package.json, so check the build that would be published, not the source.
+      - name: Check the built package reports its package.json version
+        run: |
+          node --input-type=module -e '
+            import { readFileSync } from "node:fs";
+            import { VERSION } from "./packages/spice-ai-provider/dist/index.js";
+            const { version } = JSON.parse(
+              readFileSync("./packages/spice-ai-provider/package.json", "utf8"),
+            );
+            if (VERSION !== version) {
+              console.error(`dist VERSION ${VERSION} is not package.json ${version}`);
+              process.exit(1);
+            }
+            console.log(`dist VERSION ${VERSION}`);
+          '

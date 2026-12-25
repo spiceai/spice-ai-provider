@@ -1,6 +1,7 @@
 {
   "name": "@spiceai/spice-ai-provider",
   "version": "0.2.0",
+  "description": "Vercel AI SDK provider for the Spice runtime",
   "license": "MIT",
   "type": "module",
   "sideEffects": false,
@@ -11,8 +12,10 @@
     "CHANGELOG.md"
   ],
   "scripts": {
-    "build": "tsup src/index.ts --format esm --dts",
-    "dev": "tsup src/index.ts --format esm --dts --watch"
+    "build": "tsup",
+    "dev": "tsup --watch",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
   },
   "exports": {
     "./package.json": "./package.json",
@@ -23,8 +26,11 @@
   },
   "devDependencies": {
     "@repo/typescript-config": "*",
+    "@types/node": "^26",
+    "ai": "^7.1.4",
     "tsup": "^9.0.0",
-    "typescript": "latest",
+    "typescript": "^5.6.2",
+    "vitest": "^5.1.2",
     "zod": "^4.6.7"
   },
   "dependencies": {
@@ -34,6 +40,9 @@
   },
   "peerDependencies": {
     "zod": "^3.25.76 || ^4.1.8"
+  },
+  "engines": {
+    "node": ">=22"
   },
   "homepage": "https://spiceai.org",
   "repository": {
@@ -48,6 +57,10 @@
   },
   "keywords": [
     "ai",
-    "spiceai"
+    "ai-sdk",
+    "vercel",
+    "spice",
+    "spiceai",
+    "provider"
   ]
 }

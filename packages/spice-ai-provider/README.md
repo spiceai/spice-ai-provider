@@ -1,48 +1,79 @@
-<img src="https://www.spiceai.org/spice-logotype.png" alt="spice ai" width="64" />
-
 # Spice AI Provider
 
-Vercel AI Provider for [Spice runtime](https://www.spiceai.org/)
+The [Vercel AI SDK](https://ai-sdk.dev/) provider for [Spice](https://spiceai.org/). It lets `generateText`, `streamText`, `embed`, and the rest of the AI SDK use the models and embeddings that a Spice runtime serves, on your machine or on Spice Cloud.
 
-## Installation
+Requires `ai` v7 and Node.js 22 or later.
+
+## Install
 
 ```shell
-npm install @spiceai/spice-ai-provider
+npm install @spiceai/spice-ai-provider ai
 ```
 
-## Usage
+## Quickstart
 
-Check Spice.ai to learn how to install and get started with local runtime:
+1. [Install Spice](https://spiceai.org/docs/installation) and add a model to a `spicepod.yaml`. This one runs a small open model on your machine, so it needs no API key:
 
-- [Install and start spice runtime](https://docs.spiceai.org/getting-started)
-- [Configure OpenAI or compatible LLM models](https://docs.spiceai.org/components/models/openai)
+   ```yaml
+   version: v1
+   kind: Spicepod
+   name: quickstart
 
-## Connect to local spice runtime
+   models:
+     - from: huggingface:huggingface.co/Qwen/Qwen3-0.6B-GGUF
+       name: qwen
+       files:
+         - path: Qwen3-0.6B-Q8_0.gguf
+   ```
 
-You can import default spice provider instance `spice` from `@spiceai/spice-ai-provider`
+2. Start the runtime in that directory:
 
-```ts
-import { spice } from "@spiceai/spice-ai-provider";
-```
+   ```shell
+   spice run
+   ```
 
-If you need a custom setup, use `createSpice` and create provider with your settings:
+3. Call the model by its `name`:
 
-```ts
-import { createSpice } from "@spiceai/spice-ai-provider";
+   ```ts
+   import { generateText } from "ai";
+   import { spice } from "@spiceai/spice-ai-provider";
 
-const spice = createSpice({
-  // ...
-});
-```
+   const { text, usage } = await generateText({
+     model: spice("qwen"),
+     prompt: "In one sentence, what is Apache Arrow?",
+   });
 
-Provider settings:
+   console.log(text.trim());
+   console.log(usage.totalTokens, "tokens");
+   ```
 
-- **baseURL** - optional, defaults to `http://localhost:8090/v1`
-- **apiKey** - optional, sent as the `X-API-KEY` header to the runtime at `baseURL`
-- **headers** - optional, extra headers sent with every request
-- **fetch** - optional, a custom `fetch` implementation
+   It prints the model's answer and the tokens used, such as:
 
-## Connect to a runtime with API key auth
+   ```console
+   Apache Arrow is an open-source framework designed for data processing and storage, optimized for high performance and efficient handling of binary data formats.
+   270 tokens
+   ```
+
+Any [model](https://spiceai.org/docs/components/models) or [embedding](https://spiceai.org/docs/components/embeddings) that Spice supports works the same way: OpenAI, Anthropic, a local file, and others.
+
+## Connect to a runtime
+
+| Export                       | Connects to                                              |
+| ---------------------------- | -------------------------------------------------------- |
+| `spice`                      | The local runtime at `http://localhost:8090/v1`.         |
+| `createSpice(settings)`      | The runtime at `settings.baseURL`, or the local runtime. |
+| `createSpiceCloud(settings)` | Spice Cloud at `https://data.spiceai.io/v1`.             |
+
+Settings, all optional:
+
+| Setting   | Description                                                                                                                                            |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `baseURL` | The runtime's URL, including `/v1`.                                                                                                                    |
+| `apiKey`  | Sent as the `X-API-KEY` header to the runtime at `baseURL`.                                                                                            |
+| `headers` | Extra headers sent with every request. A header given here replaces the one the provider sets under the same name, except [`User-Agent`](#user-agent). |
+| `fetch`   | A custom `fetch`, for example to add middleware or to test without a network.                                                                          |
+
+### A runtime with API key auth
 
 When the runtime has [API key authentication](https://spiceai.org/docs/api/auth) enabled, pass the key:
 
@@ -55,75 +86,115 @@ const spice = createSpice({
 });
 ```
 
-## Connect to Spice Cloud
+### Spice Cloud
 
-`createSpiceCloud` points the provider at `https://data.spiceai.io/v1`. The API key defaults to the `SPICE_API_KEY` environment variable:
+`createSpiceCloud` reads the API key from the `SPICE_API_KEY` environment variable unless you pass `apiKey`:
 
 ```ts
 import { createSpiceCloud } from "@spiceai/spice-ai-provider";
 
-const spice = createSpiceCloud({ apiKey: process.env.SPICE_API_KEY });
+const spice = createSpiceCloud();
 ```
 
-`SPICE_API_KEY` is read only for Spice Cloud, so an ambient key is never sent to another host; for any other runtime, pass `apiKey` explicitly.
+`SPICE_API_KEY` is read only when `baseURL` is on `spiceai.io`, so a key in the environment is never sent to another host. For any other runtime, pass `apiKey`.
 
 ## Models
 
+### Chat
+
+`spice(modelId)`, `spice.chat(modelId)`, and `spice.languageModel(modelId)` all return the same chat model, served by the runtime's `/v1/chat/completions`. `modelId` is the model's `name` in the spicepod.
+
 ```ts
-import { generateText } from "ai";
+import { streamText } from "ai";
 import { spice } from "@spiceai/spice-ai-provider";
 
-const { text } = await generateText({
-  model: spice("gpt-4o"), // the model's `name` in your spicepod
-  prompt: "What is Spice?",
+const result = streamText({
+  model: spice("qwen"),
+  prompt: "Count from 1 to 3.",
+});
+
+for await (const delta of result.textStream) {
+  process.stdout.write(delta);
+}
+console.log((await result.usage).totalTokens, "tokens");
+```
+
+Streamed responses report token usage, as `generateText` does.
+
+Provider options go under the `spiceai` key, for example `providerOptions: { spiceai: { user: "user-1" } }`.
+
+### Embeddings
+
+`spice.embeddingModel(modelId)` returns an embedding model served by the runtime's `/v1/embeddings`. `modelId` is the embedding's `name` in the spicepod. `spice.textEmbeddingModel(modelId)` is an alias.
+
+```yaml
+embeddings:
+  - from: model2vec:minishlab/potion-base-2M
+    name: potion
+```
+
+```ts
+import { embed } from "ai";
+import { spice } from "@spiceai/spice-ai-provider";
+
+const { embedding } = await embed({
+  model: spice.embeddingModel("potion"),
+  value: "hello",
 });
 ```
 
-- `spice(modelId)`, `spice.chat(modelId)`, and `spice.languageModel(modelId)` return a chat model served by the runtime's `/v1/chat/completions`.
-- `spice.embeddingModel(modelId)` (alias `textEmbeddingModel`) returns an embedding model served by `/v1/embeddings`.
-- `spice.completion(modelId)` is deprecated and returns the chat model: the runtime has no legacy `/v1/completions` route.
+### Not served by Spice
 
-## Example
+- **Image models.** `spice.imageModel(modelId)` throws `NoSuchModelError`. It exists so that a Spice provider works wherever the AI SDK takes a provider, such as [`createProviderRegistry`](https://ai-sdk.dev/docs/reference/ai-sdk-core/provider-registry).
+- **Legacy completions.** The runtime has no `/v1/completions` route, so there is no `completion()` model. Use a chat model.
 
-Navigate to [`examples/sample-app`](https://github.com/spiceai/spice-ai-provider/tree/trunk/examples/sample-app)
+## User agent
 
-1. Install Spice runtime. [Learn more](https://docs.spiceai.org).
+Every request names the provider first in its `User-Agent` header, as `spice-ai-provider/<version>`, followed by the AI SDK's own products. A `User-Agent` in the `headers` setting goes in front of it:
 
-```shell
-curl https://install.spiceai.org | /bin/bash
+```ts
+createSpice({ headers: { "User-Agent": "my-app/2.0" } });
+// User-Agent: my-app/2.0 spice-ai-provider/1.0.0 ai/7.1.4 ...
 ```
 
-2. Copy `.env.example` → `.env`, and set your OpenAI API key and GitHub PAT for data connector
+The `VERSION` export holds the provider's version.
 
-3. Start Spice runtime
+## Versioning
 
-```console
-spice run
-Checking for latest Spice runtime release...
-Spice.ai runtime starting...
-2024-09-10T14:17:37.598982Z  INFO runtime::flight: Spice Runtime Flight listening on 127.0.0.1:50051
-2024-09-10T14:17:37.599070Z  INFO runtime::metrics_server: Spice Runtime Metrics listening on 127.0.0.1:9090
-2024-09-10T14:17:37.599263Z  INFO runtime::http: Spice Runtime HTTP listening on 127.0.0.1:8090
-2024-09-10T14:17:37.600010Z  INFO runtime::opentelemetry: Spice Runtime OpenTelemetry listening on 127.0.0.1:50052
-2024-09-10T14:17:38.175204Z  INFO runtime: Embedding [openai_embeddings] ready to embed
-2024-09-10T14:17:38.175396Z  INFO runtime: Tool [document_similarity] ready to use
-2024-09-10T14:17:38.175416Z  INFO runtime: Tool [table_schema] ready to use
-2024-09-10T14:17:38.175421Z  INFO runtime: Tool [sql] ready to use
-2024-09-10T14:17:38.175428Z  INFO runtime: Tool [list_datasets] ready to use
-2024-09-10T14:17:38.179149Z  INFO runtime: Initialized results cache; max size: 128.00 MiB, item ttl: 1s
-2024-09-10T14:17:38.179779Z  INFO runtime: Loading model [gpt-4o] from openai:gpt-4o...
-2024-09-10T14:17:38.686558Z  INFO runtime: Model [gpt-4o] deployed, ready for inferencing
-2024-09-10T14:17:39.174429Z  INFO runtime: Dataset vercel_ai_docs registered (github:github.com/vercel/ai/files/main), acceleration (arrow), results cache enabled.
-2024-09-10T14:17:39.175632Z  INFO runtime::accelerated_table::refresh_task: Loading data for dataset vercel_ai_docs
-2024-09-10T14:17:51.810106Z  INFO runtime::accelerated_table::refresh_task: Loaded 143 rows (2.29 MiB) for dataset vercel_ai_docs in 12s 634ms.
-```
+From 1.0.0 this package follows [semantic versioning](https://semver.org/). Its major version follows the AI SDK's provider specification:
 
-4. Start the web app
+| `@spiceai/spice-ai-provider` | `ai` | Provider specification |
+| ---------------------------- | ---- | ---------------------- |
+| 1.x                          | v7   | `ProviderV4`           |
+| 0.2.x                        | v7   | `ProviderV4`           |
+| 0.1.x                        | v5   | `ProviderV2`           |
 
-```shell
-npm run dev
-```
+When a new `ai` major changes the provider specification, support for it ships as a new major version of this package.
 
-Navigate to http://localhost:3000, and now you can chat with Vercel AI SDK docs:
+### Upgrading from 0.2
 
-![CleanShot 2024-09-10 at 23 40 39@2x](https://github.com/user-attachments/assets/bbde759e-15c4-4667-b82c-1451c0b044a3)
+- `completion()` is removed. It failed on every call, because the runtime has no `/v1/completions` route. Use `spice(modelId)`, `chat()`, or `languageModel()`.
+- An `apiKey` passed to `createSpice` is now sent to the runtime at any `baseURL`, not only to Spice Cloud.
+
+## Example app
+
+[`examples/sample-app`](https://github.com/spiceai/spice-ai-provider/tree/trunk/examples/sample-app) is a Next.js chat over the AI SDK's own docs, loaded into Spice from GitHub.
+
+1. [Install Spice](https://spiceai.org/docs/installation).
+2. In `examples/sample-app`, copy `.env.example` to `.env`, and set an OpenAI API key and a GitHub token for the data connector.
+3. Start the runtime there:
+
+   ```shell
+   spice run
+   ```
+
+4. In another terminal, from the repository root, start the app:
+
+   ```shell
+   npm install
+   npm run dev
+   ```
+
+5. Open http://localhost:3000 and ask about the AI SDK.
+
+![The sample app answering a question about the AI SDK](https://github.com/user-attachments/assets/bbde759e-15c4-4667-b82c-1451c0b044a3)
