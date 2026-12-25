@@ -5,6 +5,8 @@
     "build": "turbo build",
     "dev": "turbo dev",
     "lint": "turbo lint",
+    "typecheck": "turbo typecheck",
+    "test": "turbo test",
     "format": "prettier --write \"**/*.{ts,tsx,md}\"",
     "ci:version": "turbo run build lint && changeset version && npm install",
     "ci:release": "turbo run build --filter=@spiceai/spice-ai-provider && changeset publish"
@@ -15,7 +17,7 @@
     "typescript": "^5.4.5"
   },
   "engines": {
-    "node": ">=18"
+    "node": ">=22"
   },
   "packageManager": "npm@10.7.0",
   "workspaces": [
